@@ -39,7 +39,7 @@ button{background:#ffe14d;color:#12001f;font-weight:bold;cursor:pointer}
 </div>
 <button id="toggle">Hide menu</button><button id="show">Show video</button>
 <div id="dock">
-  <div id="bar">Drag me <button id="small">Small</button><button id="big">Full</button><button id="hide">Hide and pause</button></div>
+  <div id="bar">Drag me <button id="small">Mini</button><button id="big">Full</button><button id="hide">Close</button></div>
   <iframe id="player" title="YouTube player" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
   <div id="grip">drag to resize ◢</div>
 </div>
@@ -189,9 +189,9 @@ function title(){
   const s=yt?.getVideoData?.().title||'';
   guess=/party|bottle|daru|dance|dj|remix|club|bhangra|beat/i.test(s)?'party':/sad|broken|alone|judaai|bewafa|dard/i.test(s)?'sad':/love|romantic|ishq|pyar|dil\b/i.test(s)?'romantic':'chill';
 }
-function size(w){w=Math.max(Math.min(356,innerWidth),Math.min(w,innerWidth));dock.style.width=w+'px';dock.style.setProperty('--w',w+'px');}
+function size(w){w=Math.max(200,Math.min(w,innerWidth));dock.style.width=w+'px';dock.style.setProperty('--w',w+'px');}
 function move(x,y){dock.style.left=Math.max(0,Math.min(x,innerWidth-dock.offsetWidth))+'px';dock.style.top=Math.max(0,Math.min(y,innerHeight-dock.offsetHeight))+'px';}
-function small(){$('player').style.height='';size(356);move(innerWidth,innerHeight);}
+function small(){$('player').style.height='';size(200);move(innerWidth,innerHeight);}
 function play(id){
   taps=[];bpm=0;$('results').replaceChildren();$('q').value='';menu(false);
   const first=dock.style.display!=='block';
