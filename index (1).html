@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Melt: trippy visuals for your songs</title>
+<style>
+  body{margin:0;background:#160a2c;color:#fff3df;font-family:"Trebuchet MS",sans-serif;text-align:center;min-height:100vh}
+  canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+  main{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px 12px}
+  h1{margin:0;font:italic 56px Georgia,serif;text-shadow:3px 3px #ff3d9a,-3px -3px #22d3c5}
+  .box{background:#160a2ce6;padding:12px;border-radius:18px;width:min(560px,94vw);box-sizing:border-box}
+  input[type=text],select,button{font:inherit;padding:10px;border-radius:10px;border:0;margin:4px}
+  input[type=text]{width:90%}
+  button{background:#ffd23f;color:#160a2c;font-weight:bold;cursor:pointer}
+  #player{width:100%;aspect-ratio:16/9;border:0;display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<main>
+  <h1>Melt</h1>
+  <div class="box">
+    <input type="text" id="link" aria-label="YouTube link" placeholder="Paste a YouTube song link here">
+    <button id="go">Play song</button>
+    <p id="msg" role="status">Gentle moving colours. Stop if you feel dizzy or are sensitive to flashing or motion.</p>
+    <iframe id="player" title="YouTube player" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <div class="box">
+    <select id="mood" aria-label="Song mood"><option value="auto">Mood: auto</option><option value="party">Party</option><option value="chill">Chill</option><option value="romantic">Romantic</option><option value="sad">Sad</option></select>
+    <button id="tap">Tap to the beat</button>
+    <button id="mic">Listen for the beat</button>
+    <p id="now" role="status">Mood: chill</p>
+    <select id="mode" aria-label="Visual style"><option value="0">Melting rings</option><option value="1">Kaleidoscope</option><option value="2">Floating blobs</option></select>
+    <label>Strength <input type="range" id="power" min="0" max="100" value="50"></label>
+    <button id="full">Full screen</button>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id), c=$('c'), x=c.getContext('2d');
+let t=0, playing=false, yt, guess='chill', bpm=0, taps=[], analyser, data, avg=0, kick=0, lastKick=0;
+// speed, beats per minute, colour start, colour range
+const MOODS={party:[2.6,124,0,360],chill:[0.8,80,160,100],romantic:[0.7,72,310,60],sad:[0.45,60,200,50]};
+const WORDS={party:/party|dance|dj|remix|club|bhangra|edm|beat/i,sad:/sad|broken|alone|cry|judaai|bewafa|dard/i,romantic:/love|romantic|ishq|pyar|pyaar|dil\b/i};
+const mood=()=>$('mood').value==='auto'?guess:$('mood').value;
+const show=()=>$('now').textContent='Mood: '+mood();
+$('mood').onchange=show;
+function readTitle(){
+  const title=yt?.getVideoData?.().title||'';
+  guess=Object.keys(WORDS).find(k=>WORDS[k].test(title))||'chill'; show();
+}
+window.onYouTubeIframeAPIReady=()=>window.apiReady=true;
+$('tap').onclick=()=>{
+  const n=performance.now();
+  if(n-taps.at(-1)>2000) taps=[];
+  taps.push(n); taps=taps.slice(-6);
+  if(taps.length>2) bpm=Math.min(180,60000*(taps.length-1)/(n-taps[0]));
+};
+$('mic').onclick=async()=>{
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false}});
+    const ac=new AudioContext(); analyser=ac.createAnalyser(); analyser.fftSize=1024;
+    ac.createMediaStreamSource(stream).connect(analyser);
+    data=new Uint8Array(analyser.frequencyBinCount); $('mic').textContent='Listening';
+  }catch(e){$('msg').textContent='Microphone was not allowed. Use Tap to the beat instead.';}
+};
+// beats are limited to 3 per second to avoid flashing
+function beat(now){
+  let hit=false;
+  if(analyser){
+    analyser.getByteFrequencyData(data);
+    const bass=(data[1]+data[2]+data[3]+data[4])/4;
+    hit=bass>avg*1.15&&bass>60; avg=avg*0.95+bass*0.05;
+  }else if(playing) hit=now-lastKick>=60000/(bpm||MOODS[mood()][1]);
+  if(hit&&now-lastKick>333){kick=1;lastKick=now;}
+  kick*=0.9;
+}
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(calm) $('power').value=10;
+
+$('go').onclick=()=>{
+  const m=$('link').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);
+  if(!m){$('msg').textContent='That link did not work. Copy the full YouTube link and paste it again.';return;}
+  taps=[]; bpm=0;
+  $('player').style.display='block';
+  if(yt?.loadVideoById) yt.loadVideoById(m[1]);
+  else{
+    $('player').src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1&enablejsapi=1';
+    if(window.apiReady&&!yt) yt=new YT.Player('player',{events:{onReady:readTitle,onStateChange:e=>{playing=e.data===1;readTitle();}}});
+  }
+  $('msg').textContent='Enjoy the song. Change the style below.';
+  playing=true;
+};
+$('full').onclick=()=>document.documentElement.requestFullscreen?.();
+
+function size(){c.width=innerWidth;c.height=innerHeight;}
+onresize=size; size();
+
+function draw(now=0){
+  beat(now);
+  const [speed,,hue,range]=MOODS[mood()], push=kick*(mood()==='party'?1:0.35)*(calm?0:1);
+  const col=v=>hue+(range===360?((v%360)+360)%360:Math.abs((v%(2*range)+2*range)%(2*range)-range));
+  const w=c.width,h=c.height,p=$('power').value/100,mode=+$('mode').value,R=Math.hypot(w,h)/2*(1+0.22*push);
+  t+=(playing?0.012:0.005)*(0.4+p)*speed*(1+2*push);
+  x.globalCompositeOperation='source-over';
+  x.fillStyle=`rgba(22,10,44,${0.35-p*0.28})`;   // lower = longer trails
+  x.fillRect(0,0,w,h);
+  x.save(); x.translate(w/2,h/2);
+  x.globalCompositeOperation='lighter';
+  if(mode===0){
+    for(let i=0;i<14;i++){
+      x.beginPath();
+      for(let a=0;a<=6.3;a+=0.08){
+        const r=(i+(t%1))*R/13*(1+0.18*p*Math.sin(a*5+t*3+i));
+        x.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+      }
+      x.strokeStyle=`hsla(${col(i*26+t*40)},90%,55%,.45)`; x.lineWidth=(8+p*14)*(1+push); x.stroke();
+    }
+  } else if(mode===1){
+    for(let s=0;s<12;s++){
+      x.save(); x.rotate(s*Math.PI/6+t*0.2); if(s%2)x.scale(1,-1);
+      for(let i=1;i<7;i++){
+        x.fillStyle=`hsla(${col(i*55+t*50)},90%,55%,.18)`;
+        x.beginPath();
+        x.arc(i*R/7, Math.sin(t*2+i)*60*(0.3+p), (20+30*p+15*Math.sin(t+i))*(1+0.7*push),0,7);
+        x.fill();
+      }
+      x.restore();
+    }
+  } else {
+    for(let i=0;i<9;i++){
+      const bx=Math.sin(t*0.7+i*2)*w*0.4, by=Math.cos(t*0.5+i*3)*h*0.4, r=R*(0.18+0.15*p);
+      const g=x.createRadialGradient(bx,by,0,bx,by,r);
+      g.addColorStop(0,`hsla(${col(i*40+t*30)},95%,55%,.35)`); g.addColorStop(1,'transparent');
+      x.fillStyle=g; x.fillRect(bx-r,by-r,r*2,r*2);
+    }
+  }
+  x.restore();
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
