@@ -17,6 +17,7 @@
   #dock{position:fixed;right:12px;bottom:12px;width:356px;display:none;text-align:right}
   #dock.big{width:min(800px,calc(100vw - 24px),120vh)}
   #player{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:12px}
+  #results button{display:block;width:100%;margin:4px 0;text-align:left;background:#fff3df}
   #menu{position:fixed;left:12px;bottom:12px}
   main{padding-bottom:280px!important}
 </style>
@@ -26,8 +27,9 @@
 <main>
   <h1>Melt</h1>
   <div class="box">
-    <input type="text" id="link" aria-label="YouTube link" placeholder="Paste a YouTube song link here">
-    <button id="go">Play song</button>
+    <input type="text" id="link" aria-label="Search songs" placeholder="Search any song">
+    <button id="go">Search</button>
+    <div id="results"></div>
     <p id="msg" role="status">Gentle moving colours. Stop if you feel dizzy or are sensitive to flashing or motion.</p>
   </div>
   <div class="box">
@@ -37,6 +39,7 @@
     <p id="now" role="status">Mood: chill</p>
     <select id="mode" aria-label="Visual style"><option value="0">Melting rings</option><option value="1">Kaleidoscope</option><option value="2">Floating blobs</option></select>
     <label>Strength <input type="range" id="power" min="0" max="100" value="50"></label>
+    <label><input type="checkbox" id="auto" checked> Auto change style</label>
     <button id="full">Full screen</button>
   </div>
 </main>
@@ -46,6 +49,7 @@
   <iframe id="player" title="YouTube player" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 </div>
 <script>
+const KEY=''; // paste your YouTube API key between the quotes
 const $=id=>document.getElementById(id), c=$('c'), x=c.getContext('2d');
 let t=0, playing=false, yt, guess='chill', bpm=0, taps=[], analyser, data, avg=0, kick=0, lastKick=0;
 // speed, beats per minute, colour start, colour range
@@ -87,19 +91,38 @@ function beat(now){
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(calm) $('power').value=10;
 
-$('go').onclick=()=>{
-  const m=$('link').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);
-  if(!m){$('msg').textContent='That link did not work. Copy the full YouTube link and paste it again.';return;}
+function play(id){
   taps=[]; bpm=0;
   $('dock').style.display='block'; hideMenu(true);
-  if(yt?.loadVideoById) yt.loadVideoById(m[1]);
+  if(yt?.loadVideoById) yt.loadVideoById(id);
   else{
-    $('player').src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1&enablejsapi=1';
+    $('player').src='https://www.youtube.com/embed/'+id+'?autoplay=1&enablejsapi=1';
     if(window.apiReady&&!yt) yt=new YT.Player('player',{events:{onReady:readTitle,onStateChange:e=>{playing=e.data===1;readTitle();}}});
   }
-  $('msg').textContent='Enjoy the song. Change the style below.';
+  $('msg').textContent='Enjoy the song.';
   playing=true;
-};
+}
+async function search(){
+  const q=$('link').value.trim(); if(!q) return;
+  const m=q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);
+  if(m) return play(m[1]);
+  if(!KEY){$('msg').textContent='Add your YouTube API key to search by name.';return;}
+  $('msg').textContent='Searching...';
+  try{
+    const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&key='+KEY+'&q='+encodeURIComponent(q));
+    if(!r.ok) throw 0;
+    const items=(await r.json()).items;
+    $('results').replaceChildren(...items.map(v=>{
+      const btn=document.createElement('button');
+      const d=document.createElement('textarea'); d.innerHTML=v.snippet.title;
+      btn.textContent=d.value; btn.onclick=()=>play(v.id.videoId); return btn;
+    }));
+    $('msg').textContent=items.length?'Pick a song.':'No songs found. Try other words.';
+  }catch(e){$('msg').textContent='Search failed. Check your API key, or try again tomorrow if the daily limit is used up.';}
+}
+$('go').onclick=search;
+$('link').onkeydown=e=>{if(e.key==='Enter')search();};
+setInterval(()=>{if(playing&&$('auto').checked)$('mode').value=(+$('mode').value+1)%3;},15000);
 function hideMenu(h){document.querySelector('main').style.display=h?'none':'';$('menu').textContent=h?'Show menu':'Hide menu';}
 $('menu').onclick=()=>hideMenu($('menu').textContent==='Hide menu');
 $('big').onclick=()=>$('big').textContent=$('dock').classList.toggle('big')?'Shrink video':'Expand video';
