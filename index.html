@@ -14,7 +14,11 @@
   input[type=text],select,button{font:inherit;padding:10px;border-radius:10px;border:0;margin:4px}
   input[type=text]{width:90%}
   button{background:#ffd23f;color:#160a2c;font-weight:bold;cursor:pointer}
-  #player{width:100%;aspect-ratio:16/9;border:0;display:none}
+  #dock{position:fixed;right:12px;bottom:12px;width:356px;display:none;text-align:right}
+  #dock.big{width:min(800px,calc(100vw - 24px),120vh)}
+  #player{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:12px}
+  #menu{position:fixed;left:12px;bottom:12px}
+  main{padding-bottom:280px!important}
 </style>
 </head>
 <body>
@@ -25,7 +29,6 @@
     <input type="text" id="link" aria-label="YouTube link" placeholder="Paste a YouTube song link here">
     <button id="go">Play song</button>
     <p id="msg" role="status">Gentle moving colours. Stop if you feel dizzy or are sensitive to flashing or motion.</p>
-    <iframe id="player" title="YouTube player" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
   </div>
   <div class="box">
     <select id="mood" aria-label="Song mood"><option value="auto">Mood: auto</option><option value="party">Party</option><option value="chill">Chill</option><option value="romantic">Romantic</option><option value="sad">Sad</option></select>
@@ -37,12 +40,17 @@
     <button id="full">Full screen</button>
   </div>
 </main>
+<button id="menu">Hide menu</button>
+<div id="dock">
+  <button id="big">Expand video</button>
+  <iframe id="player" title="YouTube player" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+</div>
 <script>
 const $=id=>document.getElementById(id), c=$('c'), x=c.getContext('2d');
 let t=0, playing=false, yt, guess='chill', bpm=0, taps=[], analyser, data, avg=0, kick=0, lastKick=0;
 // speed, beats per minute, colour start, colour range
 const MOODS={party:[2.6,124,0,360],chill:[0.8,80,160,100],romantic:[0.7,72,310,60],sad:[0.45,60,200,50]};
-const WORDS={party:/party|dance|dj|remix|club|bhangra|edm|beat/i,sad:/sad|broken|alone|cry|judaai|bewafa|dard/i,romantic:/love|romantic|ishq|pyar|pyaar|dil\b/i};
+const WORDS={party:/party|bottle|daru|dance|dj|remix|club|bhangra|edm|beat/i,sad:/sad|broken|alone|cry|judaai|bewafa|dard/i,romantic:/love|romantic|ishq|pyar|pyaar|dil\b/i};
 const mood=()=>$('mood').value==='auto'?guess:$('mood').value;
 const show=()=>$('now').textContent='Mood: '+mood();
 $('mood').onchange=show;
@@ -83,7 +91,7 @@ $('go').onclick=()=>{
   const m=$('link').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);
   if(!m){$('msg').textContent='That link did not work. Copy the full YouTube link and paste it again.';return;}
   taps=[]; bpm=0;
-  $('player').style.display='block';
+  $('dock').style.display='block'; hideMenu(true);
   if(yt?.loadVideoById) yt.loadVideoById(m[1]);
   else{
     $('player').src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1&enablejsapi=1';
@@ -92,6 +100,9 @@ $('go').onclick=()=>{
   $('msg').textContent='Enjoy the song. Change the style below.';
   playing=true;
 };
+function hideMenu(h){document.querySelector('main').style.display=h?'none':'';$('menu').textContent=h?'Show menu':'Hide menu';}
+$('menu').onclick=()=>hideMenu($('menu').textContent==='Hide menu');
+$('big').onclick=()=>$('big').textContent=$('dock').classList.toggle('big')?'Shrink video':'Expand video';
 $('full').onclick=()=>document.documentElement.requestFullscreen?.();
 
 function size(){c.width=innerWidth;c.height=innerHeight;}
