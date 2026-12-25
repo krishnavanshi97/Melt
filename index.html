@@ -6,6 +6,7 @@
 <style>
 body{margin:0;background:#12001f;color:#fff;font-family:"Trebuchet MS",sans-serif;text-align:center;overflow:hidden}
 canvas{position:fixed;inset:0;width:100vw;height:100vh}
+#cat{position:fixed;left:50%;top:50%;font-size:30vmin;line-height:1;pointer-events:none;display:none}
 #menu{position:relative;width:min(560px,92vw);max-height:80vh;overflow:auto;margin:16px auto;padding:12px;box-sizing:border-box;background:#12001fdd;border-radius:18px}
 h1{margin:0;font:italic 48px Georgia,serif;text-shadow:3px 3px #ff2d95,-3px -3px #00e5ff}
 input,select,button{font:inherit;padding:8px 10px;margin:3px;border:0;border-radius:9px}
@@ -22,13 +23,15 @@ button{background:#ffe14d;color:#12001f;font-weight:bold;cursor:pointer}
 .drag iframe{pointer-events:none}
 </style></head><body>
 <canvas id="c"></canvas>
+<div id="cat" aria-hidden="true">🐱</div>
 <div id="menu">
   <h1>Melt</h1>
   <input id="q" placeholder="Search any song" aria-label="Search songs"><button id="go">Search</button>
   <div id="results"></div>
   <p id="msg" role="status">Contains moving, colourful patterns. Stop if you feel unwell or are sensitive to flashing.</p>
   <select id="mood" aria-label="Mood"><option value="auto">Mood: auto</option><option>party</option><option>chill</option><option>romantic</option><option>sad</option></select>
-  <select id="scene" aria-label="Design"><option value="0">Kaleidoscope</option><option value="1">Tunnel</option><option value="2">Liquid melt</option><option value="3">Mandala</option></select>
+  <select id="scene" aria-label="Design"><option value="4">Rainbow bloom</option><option value="5">Star burst</option><option value="6">Spinning illusion</option><option value="0">Kaleidoscope</option><option value="1">Tunnel</option><option value="2">Liquid melt</option><option value="3">Mandala</option></select>
+  <label><input type="checkbox" id="cats" checked> Cosmic cat</label>
   <label><input type="checkbox" id="auto" checked> Auto change</label><br>
   <label>Strength <input type="range" id="power" min="0" max="100" value="70"></label>
   <button id="tap">Tap to the beat</button><button id="mic">Listen for the beat</button><button id="full">Full screen</button>
@@ -71,10 +74,22 @@ void main(){
   vec2 v=u*2.;
   for(int i=1;i<6;i++){float f=float(i);v+=.7/f*sin(v.yx*f+t+vec2(0.,1.7))+p*k*.08;}
   c=pal(v.x*.25+v.y*.15+t*.08)*(.65+.35*sin(v.x*3.+v.y*3.));
- }else{
+ }else if(m<3.5){
   for(int i=1;i<8;i++){float f=float(i);
    float q=d-f*.19-.1*p*sin(a*(f+3.)+t*(mod(f,2.)*2.-1.));
    c+=pal(f*.13+t*.15)*(.012+.012*k)/(abs(q)+.008);}
+ }
+ else if(m<4.5){
+  vec2 v=abs(u);float q=min(length(v-vec2(.55+.08*k,0.)),length(v-vec2(0.,.55+.08*k)));
+  c=pal(floor((q*3.5+.25*d-t*.5)*6.)/6.);
+ }else if(m<5.5){
+  float q=d*(1.+.28*p*sin(a*12.+sin(d*6.-t)*2.))-.04*k;
+  c=pal(floor((q*3.-t*.6+.08*sin(a*6.+t))*6.)/6.);
+ }else{
+  float l=log(d+.001);
+  float g=sin(a*20.+l*4.+t)*sin(l*18.-t*3.-k*1.5);
+  c=mix(vec3(.05,.2,.95),vec3(1.,.95,.1),smoothstep(-.05,.05,g));
+  c=mix(c,pal(d-t*.2),.2)*smoothstep(.04,.12,d);
  }
  gl_FragColor=vec4(c*w,1.);
 }`;
@@ -102,10 +117,15 @@ function frame(now){
   }else hit=playing&&now-last>=60000/(bpm||base);
   if(hit&&now-last>333){ // at most 3 pulses a second
     kick=1; last=now;
-    if(++beats%24===0&&$('auto').checked) $('scene').value=(+$('scene').value+1)%4;
+    if(++beats%16===0&&$('auto').checked) $('scene').selectedIndex=($('scene').selectedIndex+1)%7;
   }
   kick*=.9;
   time+=Math.min(now-prev,50)/1000*speed*(playing?1:.4)*(calm?.2:1); prev=now;
+  // the cat drifts in during every other design
+  const cat=$('cat');
+  cat.style.display=$('cats').checked&&playing&&$('scene').selectedIndex%2?'block':'none';
+  cat.style.transform=`translate(-50%,-50%) translate(${Math.sin(time*.7)*25}vw,${Math.cos(time*.9)*15}vh) rotate(${Math.sin(time)*20}deg) scale(${1+(calm?0:kick*.35)})`;
+  cat.style.filter=`hue-rotate(${time*60%360}deg) saturate(4) drop-shadow(0 0 25px #0ff) drop-shadow(0 0 50px #f0f)`;
   if(!gl) return;
   const W=innerWidth*.75|0,H=innerHeight*.75|0,c=$('c');
   if(c.width!==W||c.height!==H){c.width=W;c.height=H;gl.viewport(0,0,W,H);}
