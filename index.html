@@ -23,6 +23,7 @@ button{background:#ffe14d;color:#12001f;font-weight:bold;cursor:pointer}
 .drag iframe{pointer-events:none}
 </style></head><body>
 <canvas id="c"></canvas>
+<canvas id="bk" aria-hidden="true" style="pointer-events:none"></canvas>
 <div id="cat" aria-hidden="true">🐱</div>
 <div id="menu">
   <h1>Melt</h1>
@@ -30,7 +31,7 @@ button{background:#ffe14d;color:#12001f;font-weight:bold;cursor:pointer}
   <div id="results"></div>
   <p id="msg" role="status">Contains moving, colourful patterns. Stop if you feel unwell or are sensitive to flashing.</p>
   <select id="mood" aria-label="Mood"><option value="auto">Mood: auto</option><option>party</option><option>chill</option><option>romantic</option><option>sad</option></select>
-  <select id="scene" aria-label="Design"><option value="4">Rainbow bloom</option><option value="5">Star burst</option><option value="6">Spinning illusion</option><option value="0">Kaleidoscope</option><option value="1">Tunnel</option><option value="2">Liquid melt</option><option value="3">Mandala</option></select>
+  <select id="scene" aria-label="Design"><option value="4">Rainbow bloom</option><option value="5">Star burst</option><option value="6">Spinning illusion</option><option value="0">Kaleidoscope</option><option value="1">Tunnel</option><option value="2">Liquid melt</option><option value="3">Mandala</option><option value="7">Night ride</option></select>
   <label><input type="checkbox" id="cats" checked> Cosmic cat</label>
   <label><input type="checkbox" id="auto" checked> Auto change</label><br>
   <label>Strength <input type="range" id="power" min="0" max="100" value="70"></label>
@@ -85,11 +86,30 @@ void main(){
  }else if(m<5.5){
   float q=d*(1.+.28*p*sin(a*12.+sin(d*6.-t)*2.))-.04*k;
   c=pal(floor((q*3.-t*.6+.08*sin(a*6.+t))*6.)/6.);
- }else{
+ }else if(m<6.5){
   float l=log(d+.001);
   float g=sin(a*20.+l*4.+t)*sin(l*18.-t*3.-k*1.5);
   c=mix(vec3(.05,.2,.95),vec3(1.,.95,.1),smoothstep(-.05,.05,g));
   c=mix(c,pal(d-t*.2),.2)*smoothstep(.04,.12,d);
+ }
+ else{
+  float h=.12;
+  if(u.y<h){
+   float z=.5/(h-u.y),f=z+t*3.;
+   float x=u.x*z-sin(f*.25)*.5*p*min(z*.3,2.)+sin(t*.6)*.5*p*min(z*.3,2.);
+   float road=1.-step(1.3,abs(x));
+   float edge=.04/(abs(abs(x)-1.3)+.03);
+   float dash=(1.-step(.05,abs(x)))*step(.5,fract(f*.8));
+   vec3 land=pal(f*.08+abs(x)*.1)*(.12+.3*step(.9,fract(f))+.3*step(.92,fract(x)));
+   c=mix(land,vec3(.03,0.,.09),road)+pal(f*.1+t*.1)*edge+vec3(1.,.9,.3)*dash;
+   c*=clamp(2.5/z,0.,1.)+.1;
+  }else{
+   float q=length(u-vec2(0.,.45));
+   c=mix(vec3(.3,0.,.4),vec3(.01,0.,.08),u.y);
+   c+=pal(q*2.-t*.3)*(1.-smoothstep(.28,.3+.03*k,q));
+   c+=pal(u.x+t*.2)*.15*sin(u.x*4.+sin(u.y*6.+t)*2.);
+   c+=step(.996,fract(sin(dot(floor(u*90.),vec2(12.9,78.2)))*437.5));
+  }
  }
  gl_FragColor=vec4(c*w,1.);
 }`;
@@ -117,15 +137,16 @@ function frame(now){
   }else hit=playing&&now-last>=60000/(bpm||base);
   if(hit&&now-last>333){ // at most 3 pulses a second
     kick=1; last=now;
-    if(++beats%16===0&&$('auto').checked) $('scene').selectedIndex=($('scene').selectedIndex+1)%7;
+    if(++beats%16===0&&$('auto').checked) $('scene').selectedIndex=($('scene').selectedIndex+1)%8;
   }
   kick*=.9;
   time+=Math.min(now-prev,50)/1000*speed*(playing?1:.4)*(calm?.2:1); prev=now;
   // the cat drifts in during every other design
   const cat=$('cat');
-  cat.style.display=$('cats').checked&&playing&&$('scene').selectedIndex%2?'block':'none';
+  cat.style.display=$('cats').checked&&playing&&$('scene').value!=='7'&&$('scene').selectedIndex%2?'block':'none';
   cat.style.transform=`translate(-50%,-50%) translate(${Math.sin(time*.7)*25}vw,${Math.cos(time*.9)*15}vh) rotate(${Math.sin(time)*20}deg) scale(${1+(calm?0:kick*.35)})`;
   cat.style.filter=`hue-rotate(${time*60%360}deg) saturate(4) drop-shadow(0 0 25px #0ff) drop-shadow(0 0 50px #f0f)`;
+  riders();
   if(!gl) return;
   const W=innerWidth*.75|0,H=innerHeight*.75|0,c=$('c');
   if(c.width!==W||c.height!==H){c.width=W;c.height=H;gl.viewport(0,0,W,H);}
@@ -135,6 +156,31 @@ function frame(now){
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
 requestAnimationFrame(frame);
+
+// three bikers seen from behind
+function riders(){
+  const c=$('bk'),g=c.getContext('2d');
+  if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight;}
+  g.clearRect(0,0,c.width,c.height);
+  if($('scene').value!=='7') return;
+  const unit=Math.min(c.width,c.height)/500;
+  [[-.17,.66,.7,'#0ff'],[.17,.69,.8,'#ff2d95'],[0,.82,1.15,'#ffe14d']].forEach(([px,py,sc,col],i)=>{
+    const sway=Math.sin(time*.9+i*2.1);
+    g.save();
+    g.translate(c.width/2+px*c.width+sway*25*unit,c.height*py-(calm?0:kick*8*unit));
+    g.scale(unit*sc,unit*sc); g.rotate(sway*.13);
+    g.shadowColor=col; g.shadowBlur=20; g.strokeStyle=col; g.fillStyle='#05000d'; g.lineWidth=4; g.lineCap=g.lineJoin='round';
+    const shape=pts=>{g.beginPath();pts.forEach(([a,b])=>g.lineTo(a,b));g.closePath();g.fill();g.stroke();};
+    shape([[-13,40],[13,40],[15,100],[-15,100]]);             // back wheel
+    shape([[-34,5],[34,5],[48,62],[30,66],[18,35],[-18,35],[-30,66],[-48,62]]); // legs
+    shape([[-25,10],[-38,-55],[-18,-70],[18,-70],[38,-55],[25,10]]); // jacket
+    shape([[-34,-52],[-62,-22],[-72,-28],[-44,-64]]);
+    shape([[34,-52],[62,-22],[72,-28],[44,-64]]);
+    g.beginPath();g.arc(0,-90,22,0,7);g.fill();g.stroke();    // helmet
+    g.fillStyle='#ff1744';g.shadowColor='#ff1744';g.fillRect(-14,30,28,9); // tail light
+    g.restore();
+  });
+}
 
 // player and search
 function menu(open){$('menu').style.display=open?'':'none';$('toggle').textContent=open?'Hide menu':'Show menu';}
