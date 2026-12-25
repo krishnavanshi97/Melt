@@ -1,180 +1,193 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Melt: trippy visuals for your songs</title>
 <style>
-  body{margin:0;background:#160a2c;color:#fff3df;font-family:"Trebuchet MS",sans-serif;text-align:center;min-height:100vh}
-  canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
-  main{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px 12px}
-  h1{margin:0;font:italic 56px Georgia,serif;text-shadow:3px 3px #ff3d9a,-3px -3px #22d3c5}
-  .box{background:#160a2ce6;padding:12px;border-radius:18px;width:min(560px,94vw);box-sizing:border-box}
-  input[type=text],select,button{font:inherit;padding:10px;border-radius:10px;border:0;margin:4px}
-  input[type=text]{width:90%}
-  button{background:#ffd23f;color:#160a2c;font-weight:bold;cursor:pointer}
-  #dock{position:fixed;right:12px;bottom:12px;width:356px;display:none;text-align:right}
-  #dock.big{width:min(800px,calc(100vw - 24px),120vh)}
-  #player{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:12px}
-  #results button{display:block;width:100%;margin:4px 0;text-align:left;background:#fff3df}
-  #menu{position:fixed;left:12px;bottom:12px}
-  main{padding-bottom:280px!important}
-</style>
-</head>
-<body>
+body{margin:0;background:#12001f;color:#fff;font-family:"Trebuchet MS",sans-serif;text-align:center;overflow:hidden}
+canvas{position:fixed;inset:0;width:100vw;height:100vh}
+#menu{position:relative;width:min(560px,92vw);max-height:80vh;overflow:auto;margin:16px auto;padding:12px;box-sizing:border-box;background:#12001fdd;border-radius:18px}
+h1{margin:0;font:italic 48px Georgia,serif;text-shadow:3px 3px #ff2d95,-3px -3px #00e5ff}
+input,select,button{font:inherit;padding:8px 10px;margin:3px;border:0;border-radius:9px}
+button{background:#ffe14d;color:#12001f;font-weight:bold;cursor:pointer}
+#q{width:88%}
+#results button{display:block;width:100%;text-align:left;background:#fff}
+#toggle,#show{position:fixed;left:10px;bottom:10px}
+#show{left:auto;right:10px;display:none}
+#dock{position:fixed;width:min(356px,100vw);display:none;background:#000;border-radius:10px;overflow:hidden}
+#bar{cursor:move;touch-action:none;background:#2b0a45;padding:2px}
+#bar button{padding:3px 9px}
+#player{display:block;width:100%;height:max(200px,calc(var(--w,356px)*.5625));border:0}
+#grip{cursor:nwse-resize;touch-action:none;background:#2b0a45;text-align:right;padding:2px 8px;user-select:none}
+.drag iframe{pointer-events:none}
+</style></head><body>
 <canvas id="c"></canvas>
-<main>
+<div id="menu">
   <h1>Melt</h1>
-  <div class="box">
-    <input type="text" id="link" aria-label="Search songs" placeholder="Search any song">
-    <button id="go">Search</button>
-    <div id="results"></div>
-    <p id="msg" role="status">Gentle moving colours. Stop if you feel dizzy or are sensitive to flashing or motion.</p>
-  </div>
-  <div class="box">
-    <select id="mood" aria-label="Song mood"><option value="auto">Mood: auto</option><option value="party">Party</option><option value="chill">Chill</option><option value="romantic">Romantic</option><option value="sad">Sad</option></select>
-    <button id="tap">Tap to the beat</button>
-    <button id="mic">Listen for the beat</button>
-    <p id="now" role="status">Mood: chill</p>
-    <select id="mode" aria-label="Visual style"><option value="0">Melting rings</option><option value="1">Kaleidoscope</option><option value="2">Floating blobs</option></select>
-    <label>Strength <input type="range" id="power" min="0" max="100" value="50"></label>
-    <label><input type="checkbox" id="auto" checked> Auto change style</label>
-    <button id="full">Full screen</button>
-  </div>
-</main>
-<button id="menu">Hide menu</button>
-<div id="dock">
-  <button id="big">Expand video</button>
-  <iframe id="player" title="YouTube player" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  <input id="q" placeholder="Search any song" aria-label="Search songs"><button id="go">Search</button>
+  <div id="results"></div>
+  <p id="msg" role="status">Contains moving, colourful patterns. Stop if you feel unwell or are sensitive to flashing.</p>
+  <select id="mood" aria-label="Mood"><option value="auto">Mood: auto</option><option>party</option><option>chill</option><option>romantic</option><option>sad</option></select>
+  <select id="scene" aria-label="Design"><option value="0">Kaleidoscope</option><option value="1">Tunnel</option><option value="2">Liquid melt</option><option value="3">Mandala</option></select>
+  <label><input type="checkbox" id="auto" checked> Auto change</label><br>
+  <label>Strength <input type="range" id="power" min="0" max="100" value="70"></label>
+  <button id="tap">Tap to the beat</button><button id="mic">Listen for the beat</button><button id="full">Full screen</button>
 </div>
+<button id="toggle">Hide menu</button><button id="show">Show video</button>
+<div id="dock">
+  <div id="bar">Drag me <button id="small">Small</button><button id="big">Full</button><button id="hide">Hide and pause</button></div>
+  <iframe id="player" title="YouTube player" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  <div id="grip">drag to resize ◢</div>
+</div>
+<script src="config.js"></script>
 <script>
-const KEY='AIzaSyBCv_v6K30EGAFVnrdYd7K-KR5dE3MUqj8'; // paste your YouTube API key between the quotes
-const $=id=>document.getElementById(id), c=$('c'), x=c.getContext('2d');
-let t=0, playing=false, yt, guess='chill', bpm=0, taps=[], analyser, data, avg=0, kick=0, lastKick=0;
-// speed, beats per minute, colour start, colour range
-const MOODS={party:[2.6,124,0,360],chill:[0.8,80,160,100],romantic:[0.7,72,310,60],sad:[0.45,60,200,50]};
-const WORDS={party:/party|bottle|daru|dance|dj|remix|club|bhangra|edm|beat/i,sad:/sad|broken|alone|cry|judaai|bewafa|dard/i,romantic:/love|romantic|ishq|pyar|pyaar|dil\b/i};
+const $=id=>document.getElementById(id), dock=$('dock');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(calm) $('power').value=10;
+const MOODS={party:[1.8,124,1],chill:[.7,80,.55],romantic:[.6,72,.45],sad:[.4,60,.35]};
+let yt,playing=false,guess='chill',taps=[],bpm=0,an,data,avg=0,kick=0,last=0,beats=0,time=0,prev=0;
 const mood=()=>$('mood').value==='auto'?guess:$('mood').value;
-const show=()=>$('now').textContent='Mood: '+mood();
-$('mood').onchange=show;
-function readTitle(){
-  const title=yt?.getVideoData?.().title||'';
-  guess=Object.keys(WORDS).find(k=>WORDS[k].test(title))||'chill'; show();
+
+// visuals
+const gl=$('c').getContext('webgl');
+const FS=`precision mediump float;
+uniform vec2 r;uniform float t,k,p,m,w;
+vec3 pal(float x){return .5+.5*cos(6.283*(x+vec3(0.,.33,.67)));}
+void main(){
+ vec2 u=(gl_FragCoord.xy*2.-r)/min(r.x,r.y);
+ u*=1.-.18*k;
+ float d=length(u),a=atan(u.y,u.x);
+ u+=p*.12*vec2(sin(u.y*4.+t),cos(u.x*4.-t));
+ vec3 c=vec3(0.);
+ if(m<.5){
+  a=abs(mod(a+t*.2,.7854)-.3927);vec2 v=d*vec2(cos(a),sin(a));
+  for(int i=0;i<4;i++){v=fract(v*1.6+.1*sin(t*.3))-.5;
+   float l=abs(sin(length(v)*9.+t)/9.);c+=pal(d+float(i)*.2+t*.1)*.012/(l+.004);}
+ }else if(m<1.5){
+  float z=.5/(d+.05)+t*.8;
+  float g=sin(z*8.)*sin(a*10.+z*2.+k*2.);
+  c=pal(z*.15+a*.318)*(smoothstep(-.2,.4,g)+.2)*min(d*2.,1.);
+ }else if(m<2.5){
+  vec2 v=u*2.;
+  for(int i=1;i<6;i++){float f=float(i);v+=.7/f*sin(v.yx*f+t+vec2(0.,1.7))+p*k*.08;}
+  c=pal(v.x*.25+v.y*.15+t*.08)*(.65+.35*sin(v.x*3.+v.y*3.));
+ }else{
+  for(int i=1;i<8;i++){float f=float(i);
+   float q=d-f*.19-.1*p*sin(a*(f+3.)+t*(mod(f,2.)*2.-1.));
+   c+=pal(f*.13+t*.15)*(.012+.012*k)/(abs(q)+.008);}
+ }
+ gl_FragColor=vec4(c*w,1.);
+}`;
+let U={};
+if(gl){
+  const pr=gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[gl.FRAGMENT_SHADER,FS]]){
+    const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s); gl.attachShader(pr,s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) $('msg').textContent='Visual error: '+gl.getShaderInfoLog(s);
+  }
+  gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  for(const n of ['r','t','k','p','m','w']) U[n]=gl.getUniformLocation(pr,n);
+}else $('msg').textContent='Your browser cannot show these visuals. Try Chrome.';
+
+function frame(now){
+  requestAnimationFrame(frame);
+  const [speed,base,bright]=MOODS[mood()]; let hit=false;
+  if(an){
+    an.getByteFrequencyData(data);
+    const bass=(data[1]+data[2]+data[3]+data[4])/4;
+    hit=bass>avg*1.12&&bass>50; avg=avg*.95+bass*.05;
+  }else hit=playing&&now-last>=60000/(bpm||base);
+  if(hit&&now-last>333){ // at most 3 pulses a second
+    kick=1; last=now;
+    if(++beats%24===0&&$('auto').checked) $('scene').value=(+$('scene').value+1)%4;
+  }
+  kick*=.9;
+  time+=Math.min(now-prev,50)/1000*speed*(playing?1:.4)*(calm?.2:1); prev=now;
+  if(!gl) return;
+  const W=innerWidth*.75|0,H=innerHeight*.75|0,c=$('c');
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H;gl.viewport(0,0,W,H);}
+  gl.uniform2f(U.r,W,H); gl.uniform1f(U.t,time); gl.uniform1f(U.k,calm?0:kick);
+  gl.uniform1f(U.p,$('power').value/100); gl.uniform1f(U.m,+$('scene').value);
+  gl.uniform1f(U.w,.55+.45*bright);
+  gl.drawArrays(gl.TRIANGLES,0,3);
 }
-window.onYouTubeIframeAPIReady=()=>window.apiReady=true;
+requestAnimationFrame(frame);
+
+// player and search
+function menu(open){$('menu').style.display=open?'':'none';$('toggle').textContent=open?'Hide menu':'Show menu';}
+$('toggle').onclick=()=>menu($('menu').style.display==='none');
+function title(){
+  const s=yt?.getVideoData?.().title||'';
+  guess=/party|bottle|daru|dance|dj|remix|club|bhangra|beat/i.test(s)?'party':/sad|broken|alone|judaai|bewafa|dard/i.test(s)?'sad':/love|romantic|ishq|pyar|dil\b/i.test(s)?'romantic':'chill';
+}
+function size(w){w=Math.max(Math.min(356,innerWidth),Math.min(w,innerWidth));dock.style.width=w+'px';dock.style.setProperty('--w',w+'px');}
+function move(x,y){dock.style.left=Math.max(0,Math.min(x,innerWidth-dock.offsetWidth))+'px';dock.style.top=Math.max(0,Math.min(y,innerHeight-dock.offsetHeight))+'px';}
+function small(){$('player').style.height='';size(356);move(innerWidth,innerHeight);}
+function play(id){
+  taps=[];bpm=0;$('results').replaceChildren();$('q').value='';menu(false);
+  const first=dock.style.display!=='block';
+  dock.style.display='block';$('show').style.display='none';
+  if(first) small();
+  if(yt?.loadVideoById) yt.loadVideoById(id);
+  else{
+    $('player').src='https://www.youtube.com/embed/'+id+'?autoplay=1&enablejsapi=1';
+    if(window.YT?.Player&&!yt) yt=new YT.Player('player',{events:{onReady:title,onStateChange:e=>{playing=e.data===1;title();}}});
+  }
+  playing=true;
+}
+async function search(){
+  const q=$('q').value.trim(); if(!q) return;
+  const m=q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);
+  if(m) return play(m[1]);
+  const key=typeof KEY==='string'?KEY:'';
+  if(!key){$('msg').textContent='The API key is missing. Add it in config.js.';return;}
+  $('msg').textContent='Searching...';
+  try{
+    const res=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&key='+key+'&q='+encodeURIComponent(q));
+    if(!res.ok) throw 0;
+    const items=(await res.json()).items;
+    $('results').replaceChildren(...items.map(v=>{
+      const b=document.createElement('button'),d=document.createElement('textarea');
+      d.innerHTML=v.snippet.title; b.textContent=d.value; b.onclick=()=>play(v.id.videoId); return b;
+    }));
+    $('msg').textContent=items.length?'Pick a song.':'No songs found.';
+  }catch(e){$('msg').textContent='Search failed. Check the key, or the daily limit may be used up.';}
+}
+$('go').onclick=search;
+$('q').onkeydown=e=>{if(e.key==='Enter')search();};
+$('small').onclick=small;
+$('big').onclick=()=>{size(innerWidth);$('player').style.height=(innerHeight-64)+'px';move(0,0);};
+$('hide').onclick=()=>{yt?.pauseVideo?.();if(!yt)$('player').src='';playing=false;dock.style.display='none';$('show').style.display='block';};
+$('show').onclick=()=>{dock.style.display='block';$('show').style.display='none';yt?.playVideo?.();};
+function drag(el,fn){
+  el.onpointerdown=e=>{
+    if(e.target.tagName==='BUTTON') return;
+    const b=dock.getBoundingClientRect(),x=e.clientX,y=e.clientY;
+    el.setPointerCapture(e.pointerId);dock.classList.add('drag');
+    el.onpointermove=ev=>fn(b,ev.clientX-x,ev.clientY-y);
+    el.onpointerup=el.onpointercancel=()=>{el.onpointermove=null;dock.classList.remove('drag');};
+  };
+}
+drag($('bar'),(b,dx,dy)=>move(b.left+dx,b.top+dy));
+drag($('grip'),(b,dx)=>{$('player').style.height='';size(b.width+dx);move(b.left,b.top);});
+
 $('tap').onclick=()=>{
-  const n=performance.now();
-  if(n-taps.at(-1)>2000) taps=[];
-  taps.push(n); taps=taps.slice(-6);
+  const n=performance.now(); if(n-taps.at(-1)>2000) taps=[];
+  taps=[...taps,n].slice(-6);
   if(taps.length>2) bpm=Math.min(180,60000*(taps.length-1)/(n-taps[0]));
 };
 $('mic').onclick=async()=>{
   try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false}});
-    const ac=new AudioContext(); analyser=ac.createAnalyser(); analyser.fftSize=1024;
-    ac.createMediaStreamSource(stream).connect(analyser);
-    data=new Uint8Array(analyser.frequencyBinCount); $('mic').textContent='Listening';
-  }catch(e){$('msg').textContent='Microphone was not allowed. Use Tap to the beat instead.';}
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false}});
+    const ac=new AudioContext(); an=ac.createAnalyser(); an.fftSize=1024;
+    ac.createMediaStreamSource(st).connect(an); data=new Uint8Array(an.frequencyBinCount);
+    $('mic').textContent='Listening';
+  }catch(e){$('msg').textContent='Microphone not allowed. Use Tap to the beat.';}
 };
-// beats are limited to 3 per second to avoid flashing
-function beat(now){
-  let hit=false;
-  if(analyser){
-    analyser.getByteFrequencyData(data);
-    const bass=(data[1]+data[2]+data[3]+data[4])/4;
-    hit=bass>avg*1.15&&bass>60; avg=avg*0.95+bass*0.05;
-  }else if(playing) hit=now-lastKick>=60000/(bpm||MOODS[mood()][1]);
-  if(hit&&now-lastKick>333){kick=1;lastKick=now;}
-  kick*=0.9;
-}
-const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-if(calm) $('power').value=10;
-
-function play(id){
-  taps=[]; bpm=0;
-  $('dock').style.display='block'; hideMenu(true);
-  if(yt?.loadVideoById) yt.loadVideoById(id);
-  else{
-    $('player').src='https://www.youtube.com/embed/'+id+'?autoplay=1&enablejsapi=1';
-    if(window.apiReady&&!yt) yt=new YT.Player('player',{events:{onReady:readTitle,onStateChange:e=>{playing=e.data===1;readTitle();}}});
-  }
-  $('msg').textContent='Enjoy the song.';
-  playing=true;
-}
-async function search(){
-  const q=$('link').value.trim(); if(!q) return;
-  const m=q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);
-  if(m) return play(m[1]);
-  if(!KEY){$('msg').textContent='Add your YouTube API key to search by name.';return;}
-  $('msg').textContent='Searching...';
-  try{
-    const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&key='+KEY+'&q='+encodeURIComponent(q));
-    if(!r.ok) throw 0;
-    const items=(await r.json()).items;
-    $('results').replaceChildren(...items.map(v=>{
-      const btn=document.createElement('button');
-      const d=document.createElement('textarea'); d.innerHTML=v.snippet.title;
-      btn.textContent=d.value; btn.onclick=()=>play(v.id.videoId); return btn;
-    }));
-    $('msg').textContent=items.length?'Pick a song.':'No songs found. Try other words.';
-  }catch(e){$('msg').textContent='Search failed. Check your API key, or try again tomorrow if the daily limit is used up.';}
-}
-$('go').onclick=search;
-$('link').onkeydown=e=>{if(e.key==='Enter')search();};
-setInterval(()=>{if(playing&&$('auto').checked)$('mode').value=(+$('mode').value+1)%3;},15000);
-function hideMenu(h){document.querySelector('main').style.display=h?'none':'';$('menu').textContent=h?'Show menu':'Hide menu';}
-$('menu').onclick=()=>hideMenu($('menu').textContent==='Hide menu');
-$('big').onclick=()=>$('big').textContent=$('dock').classList.toggle('big')?'Shrink video':'Expand video';
 $('full').onclick=()=>document.documentElement.requestFullscreen?.();
-
-function size(){c.width=innerWidth;c.height=innerHeight;}
-onresize=size; size();
-
-function draw(now=0){
-  beat(now);
-  const [speed,,hue,range]=MOODS[mood()], push=kick*(mood()==='party'?1:0.35)*(calm?0:1);
-  const col=v=>hue+(range===360?((v%360)+360)%360:Math.abs((v%(2*range)+2*range)%(2*range)-range));
-  const w=c.width,h=c.height,p=$('power').value/100,mode=+$('mode').value,R=Math.hypot(w,h)/2*(1+0.22*push);
-  t+=(playing?0.012:0.005)*(0.4+p)*speed*(1+2*push);
-  x.globalCompositeOperation='source-over';
-  x.fillStyle=`rgba(22,10,44,${0.35-p*0.28})`;   // lower = longer trails
-  x.fillRect(0,0,w,h);
-  x.save(); x.translate(w/2,h/2);
-  x.globalCompositeOperation='lighter';
-  if(mode===0){
-    for(let i=0;i<14;i++){
-      x.beginPath();
-      for(let a=0;a<=6.3;a+=0.08){
-        const r=(i+(t%1))*R/13*(1+0.18*p*Math.sin(a*5+t*3+i));
-        x.lineTo(Math.cos(a)*r,Math.sin(a)*r);
-      }
-      x.strokeStyle=`hsla(${col(i*26+t*40)},90%,55%,.45)`; x.lineWidth=(8+p*14)*(1+push); x.stroke();
-    }
-  } else if(mode===1){
-    for(let s=0;s<12;s++){
-      x.save(); x.rotate(s*Math.PI/6+t*0.2); if(s%2)x.scale(1,-1);
-      for(let i=1;i<7;i++){
-        x.fillStyle=`hsla(${col(i*55+t*50)},90%,55%,.18)`;
-        x.beginPath();
-        x.arc(i*R/7, Math.sin(t*2+i)*60*(0.3+p), (20+30*p+15*Math.sin(t+i))*(1+0.7*push),0,7);
-        x.fill();
-      }
-      x.restore();
-    }
-  } else {
-    for(let i=0;i<9;i++){
-      const bx=Math.sin(t*0.7+i*2)*w*0.4, by=Math.cos(t*0.5+i*3)*h*0.4, r=R*(0.18+0.15*p);
-      const g=x.createRadialGradient(bx,by,0,bx,by,r);
-      g.addColorStop(0,`hsla(${col(i*40+t*30)},95%,55%,.35)`); g.addColorStop(1,'transparent');
-      x.fillStyle=g; x.fillRect(bx-r,by-r,r*2,r*2);
-    }
-  }
-  x.restore();
-  requestAnimationFrame(draw);
-}
-draw();
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
-</body>
-</html>
+</body></html>
